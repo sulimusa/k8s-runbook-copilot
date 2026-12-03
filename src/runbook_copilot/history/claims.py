@@ -5,6 +5,31 @@ from collections import defaultdict
 
 def final_claim_issues(final, evidence):
     issues = []
+    historical = {key for key, value in evidence.items()
+                  if value.get('evidence_role') == 'historical_analogy'}
+    comparisons = getattr(final, 'incident_comparisons', [])
+    compared = [c.document_id for c in comparisons]
+    if historical - set(compared):
+        issues.append('Compare every retrieved historical analogy against cluster evidence: '
+                      + ', '.join(sorted(historical - set(compared))))
+    if len(compared) != len(set(compared)):
+        issues.append('Use one comparison per historical report, without duplicate verdicts.')
+    cluster = {key for key, value in evidence.items()
+               if (key.startswith('H') and value.get('observed_at') and value.get('kind'))
+               or (key.startswith('C') and key != 'COVERAGE' and value.get('kind'))}
+    for comparison in comparisons:
+        if comparison.document_id not in historical:
+            issues.append('Comparison must cite a retrieved historical analogy: ' + comparison.document_id)
+        if set(comparison.supporting_evidence + comparison.counter_evidence) - cluster:
+            issues.append('Comparison support/counterevidence must cite collected H/C observations, not documents, coverage or invented IDs.')
+        if comparison.relevance == 'plausible' and not comparison.supporting_evidence:
+            issues.append('A plausible analogy needs supporting cluster evidence. Symptom similarity alone is insufficient_evidence.')
+        if comparison.relevance == 'contradicted' and not comparison.counter_evidence:
+            issues.append('A contradicted analogy needs cited cluster counterevidence.')
+        if not comparison.rationale.strip() or not comparison.missing_evidence.strip():
+            issues.append('Explain the comparison and missing evidence explicitly; write none only when justified.')
+    if historical and final.assessment == 'supported_mechanism' and not cluster:
+        issues.append('Historical documents alone cannot establish a supported mechanism in this cluster.')
     # Deduplicate history/current snapshots of the SAME reported termination.
     terminations = defaultdict(set)
     for record in evidence.values():

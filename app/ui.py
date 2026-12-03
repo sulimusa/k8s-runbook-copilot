@@ -9,6 +9,7 @@ from runbook_copilot.config import ROOT, get_settings
 from runbook_copilot.history.chat import HistoryClient, investigate
 from runbook_copilot.history.demo import DemoClient, cases, fixture_digest
 from runbook_copilot.history.demo import retriever as demo_retriever
+from runbook_copilot.history.knowledge import incident_chunks, with_incidents
 from runbook_copilot.history.repair import DevRepair
 from runbook_copilot.history.ui_monitoring import feedback_form
 from runbook_copilot.history.ui_monitoring import render as render_monitoring
@@ -22,7 +23,7 @@ api = HistoryClient()
 
 @st.cache_resource
 def knowledge():
-    return Retriever.load(get_settings())
+    return Retriever(with_incidents(Retriever.load(get_settings()).chunks))
 
 
 with st.sidebar:
@@ -42,6 +43,14 @@ with st.sidebar:
     use_rag = st.toggle('Retrieve operational knowledge', value=True)
     st.caption('Turn retrieval off to compare an investigation using the same history tools.')
     st.caption('Production: read-only. Dev: one explicit, guarded Service-selector repair.')
+    st.caption('Incident reports are historical analogies. Chat must check them against collected evidence.')
+    with st.expander('Knowledge base & sources'):
+        st.caption('Original incident summaries below are historical analogies, not cluster telemetry. '
+                   'The full indexed corpus also includes Kubernetes docs and Prometheus Operator runbooks. '
+                   'Recorded chat uses these summaries and scoped fictional service documents.')
+        for document in incident_chunks():
+            st.markdown(f'[{document.title}]({document.primary_url})')
+            st.caption(document.source_kind.replace('_', ' ') + ' · ' + document.applicability)
     if source == 'Live cluster history':
         st.write(f'Knowledge base: {len(knowledge().chunks)} chunks')
     if st.button('Refresh collected history'):
@@ -77,6 +86,8 @@ if demo:
                 st.info(saved['review_notes'][demo['id']])
             if saved.get('fixture_sha256') != fixture_digest():
                 st.warning('These recorded answers predate the current fixtures; rerun the comparison before using them as evidence.')
+            st.caption('Saved answers preserve their original prompts and knowledge. New chat runs use '
+                       'the current incident library; old ratings do not validate newly added reports.')
             left, right = st.columns(2)
             for column, arm in [(left, 'evidence'), (right, 'rag')]:
                 with column:

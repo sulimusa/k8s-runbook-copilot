@@ -9,6 +9,8 @@
 !data/
 !data/history_demo/
 !data/history_demo/**
+!data/incident_knowledge/
+!data/incident_knowledge/**
 !docs/
 !docs/history-demo-results.json
 !docs/history-demo-adjudications.json

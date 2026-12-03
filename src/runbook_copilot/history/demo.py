@@ -8,6 +8,7 @@ from datetime import datetime
 from ..config import ROOT
 from ..retrieval.search import Retriever
 from ..schemas import Chunk
+from .knowledge import with_incidents
 from .store import Store
 
 
@@ -48,7 +49,7 @@ def retriever(case, public=()):
                 (d['service'] == scope['service'] and d['version'] == scope['version'] and d['namespace'] == scope['namespace']))
                 and datetime.fromisoformat(d['valid_from']) <= when
                 and (not d['valid_until'] or when < datetime.fromisoformat(d['valid_until']))]
-    chunks = [c for c in public if c.source_id in ('k8s-docs', 'k8s-runbooks')]
+    chunks = with_incidents([c for c in public if c.source_id in ('k8s-docs', 'k8s-runbooks')])
     chunks += [Chunk(chunk_id=d['id'], source_id='history-demo', doc_path=d['id'], url='',
                      title=d['title'], heading_path=d['title'], text=d['text'], license='Apache-2.0', commit_sha='synthetic-v1')
                for d in eligible]

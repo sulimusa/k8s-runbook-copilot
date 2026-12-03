@@ -63,6 +63,7 @@ See [architecture](docs/architecture.md), [history collection and limits](docs/c
 - [24-case knowledge study](docs/knowledge-value-results.md): compares question-only, evidence-only and evidence-plus-RAG answers. Judge-rated usefulness improved in service-specific cases; general factual-accuracy superiority is not established.
 - [Judge reliability](docs/judge-reliability.md): raw ratings, documented errors and explicit developer adjudications. Judge output is not ground truth.
 - [36-scenario incident suite](docs/incident-study.md): report-inspired, counterfactual and insufficient-evidence cases for further evaluation.
+- [Knowledge base and sources](data/SOURCES.md): storage locations, upstream attribution and 15 incident/engineering summaries. [Source audit](docs/production-incident-sources.md) documents applicability and review limits.
 
 Recorded demos were reused during development. They are not a held-out benchmark or proof of production effectiveness.
 

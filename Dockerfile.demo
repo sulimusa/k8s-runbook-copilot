@@ -13,6 +13,7 @@ RUN uv sync --locked --extra app --extra kube --no-dev \
     && mkdir -p /app/logs && chown app:app /app/logs
 COPY app/ui.py ./app/ui.py
 COPY data/history_demo ./data/history_demo
+COPY data/incident_knowledge ./data/incident_knowledge
 COPY docs ./docs
 USER 10001
 EXPOSE 8501

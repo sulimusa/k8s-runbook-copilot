@@ -9,7 +9,7 @@ sources:
     enabled: true
 
   - id: incident-knowledge
-    description: Original reviewed synopses of 12 public incidents; historical analogies, not case answer keys
+    description: 15 original source-linked synopses of public incidents and engineering accounts; historical analogies, not case answer keys
     local_path: data/incident_knowledge
     license: Apache-2.0
     url_base: https://github.com/sulimusa/k8s-runbook-copilot/blob/main/data/incident_knowledge/

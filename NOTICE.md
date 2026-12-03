@@ -16,7 +16,9 @@ the Kubernetes project, the CNCF, or any other source owner.
 
 ## Incident-study material
 
-`data/incident_patterns.json` contains original short synopses with links to company and
+`data/incident_knowledge/` contains 15 original short synopses with primary-source metadata.
+The frozen `data/incident_patterns.json` retains the earlier 12-pattern evaluation set.
+These contain links to company and
 engineer reports. The source articles retain their respective copyrights; this repository
 does not include their full text or claim an open license for those articles.
 `eval/incident_suite/inputs.json` contains original fictional observations inspired by reported

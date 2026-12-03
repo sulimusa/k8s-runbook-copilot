@@ -51,6 +51,10 @@ class Chunk(BaseModel):
     license: str
     commit_sha: str
     tags: list[str] = Field(default_factory=list)
+    source_kind: str = "unspecified"
+    primary_url: str = ""
+    reviewed_on: str = ""
+    applicability: str = ""
 
 
 class RetrievedChunk(BaseModel):

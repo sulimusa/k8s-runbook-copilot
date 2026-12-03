@@ -54,7 +54,7 @@ def test_same_agent_records_replay_provenance(monkeypatch):
                          knowledge_enabled=False,now=datetime.fromisoformat(case['as_of']))
     assert report['data_origin'] == 'synthetic_history_snapshot'
     assert report['as_of'] == case['as_of']
-    assert report['instruction_version'] == 'history-sre-v6'
+    assert report['instruction_version'] == 'history-sre-v7'
     assert 'reference' not in json.dumps(model.messages)
 
 

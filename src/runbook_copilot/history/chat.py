@@ -11,7 +11,7 @@ from typing import Literal
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from ..atlas_runtime import configured_model, save_report
 from .claims import final_claim_issues
@@ -26,6 +26,16 @@ class TimelineEntry(BaseModel):
     observation: str
 
 
+class IncidentComparison(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    document_id: str
+    relevance: Literal['plausible', 'contradicted', 'insufficient_evidence', 'background_only']
+    supporting_evidence: list[str]
+    counter_evidence: list[str]
+    missing_evidence: str
+    rationale: str
+
+
 class FinalAnswer(BaseModel):
     model_config = ConfigDict(extra='forbid')
     assessment: Literal['supported_mechanism', 'hypothesis', 'insufficient_evidence']
@@ -38,6 +48,7 @@ class FinalAnswer(BaseModel):
     next_check: str
     mitigation_conditions: str
     verification_and_stop: str
+    incident_comparisons: list[IncidentComparison] = Field(default_factory=list)
 
     def render(self):
         timeline = '\n'.join(f"- Observed at {t.observed_at}: {t.observation} [{t.evidence_id}]" for t in self.timeline)
@@ -47,6 +58,13 @@ class FinalAnswer(BaseModel):
                     ('Alternatives', self.alternatives), ('Missing evidence', self.missing_evidence),
                     ('Next check', self.next_check), ('Mitigation conditions', self.mitigation_conditions),
                     ('Verification and stop conditions', self.verification_and_stop)]
+        if self.incident_comparisons:
+            comparisons = '\n'.join(
+                f"- [{c.document_id}] — {c.relevance.replace('_', ' ')}: {c.rationale} "
+                f"Supports: {', '.join(c.supporting_evidence) or 'none'}. "
+                f"Counterevidence: {', '.join(c.counter_evidence) or 'none'}. "
+                f"Missing: {c.missing_evidence}" for c in self.incident_comparisons)
+            sections.append(('Historical report comparison', comparisons))
         return '\n\n'.join(f'**{title}**\n{text}' for title, text in sections)
 
 
@@ -138,6 +156,16 @@ def investigate(question, namespace, days, retriever, conversation=(), client=No
     A rollout followed by OOMKilled alone does not establish that the image increased memory use.
     State a temporal association and request runtime/traffic evidence to distinguish alternatives.
     Cite only exact evidence IDs returned by tools. Runbooks explain mechanisms, not cluster facts.
+    Historical reports are analogies, never observations from this cluster. Shared symptoms,
+    company reputation and retrieval scores cannot establish the same root cause. For EVERY
+    retrieved document with evidence_role=historical_analogy, include an incident_comparisons
+    entry: its document_id, relevance, supporting_evidence and counter_evidence (only H/C IDs
+    actually read), missing_evidence and rationale. Explicitly test the report's necessary
+    conditions against current evidence. A symptom match with missing prerequisite checks is
+    insufficient_evidence, not plausible. Use contradicted when observations conflict with its
+    mechanism, and background_only for an unrelated pattern. Plausible still means a hypothesis,
+    not a confirmed RCA. Never copy a past company's mitigation without checking applicability,
+    version/topology, risks and rollback safety. If nothing useful was retrieved, say so.
     On finish, fill the final structured object (other rounds use final=null). This must be a
     COMPLETE standalone investigation, not a summary of only the last tool result. Each timeline
     entry must use a retrieved history ID and copy its observed_at exactly. Baselines must be
@@ -182,7 +210,7 @@ def investigate(question, namespace, days, retriever, conversation=(), client=No
     report = {'run_id': str(uuid.uuid4()), 'type': 'cluster_history_chat', 'namespace': namespace,
               'cluster_uid': coverage['cluster_uid'], 'days': days, 'coverage': coverage,
               'question': question, 'trace': trace, 'attempts': [],
-              'instruction_version': 'history-sre-v6', 'knowledge_enabled': knowledge_enabled,
+              'instruction_version': 'history-sre-v7', 'knowledge_enabled': knowledge_enabled,
               'data_origin': getattr(api, 'data_origin', 'collected_cluster_history'),
               'as_of': clock.isoformat(),
               'system_prompt_sha256': hashlib.sha256(system.encode()).hexdigest(),
@@ -238,6 +266,9 @@ def investigate(question, namespace, days, retriever, conversation=(), client=No
                 if not step.citations and evidence:
                     raise ValueError('Answer omitted evidence citations')
                 all_citations = set(step.citations) | prose_ids | {t.evidence_id for t in step.final.timeline}
+                all_citations |= {c.document_id for c in step.final.incident_comparisons}
+                all_citations |= {ident for c in step.final.incident_comparisons
+                                  for ident in c.supporting_evidence + c.counter_evidence}
                 report.update(answer=step.answer, structured=step.final.model_dump(), citations={c: evidence[c] for c in sorted(all_citations)},
                               status='completed', calls=getattr(llm, 'calls', []))
                 finish_metrics(report, started)
@@ -267,9 +298,15 @@ def investigate(question, namespace, days, retriever, conversation=(), client=No
                 hits = retriever.search((step.query or question)[:500], k=2, max_per_doc=1)
                 data = []
                 for h in hits:
+                    if h.bm25 <= 0:
+                        continue
                     ident = 'D-' + h.chunk.chunk_id
                     r = {'id': ident, 'title': h.chunk.title, 'url': h.chunk.url,
-                         'text': h.chunk.text[:2200], 'bm25': h.bm25}
+                         'text': h.chunk.text[:2200], 'bm25': h.bm25,
+                         'source_id': h.chunk.source_id, 'source_kind': h.chunk.source_kind,
+                         'primary_url': h.chunk.primary_url, 'reviewed_on': h.chunk.reviewed_on,
+                         'applicability': h.chunk.applicability,
+                         'evidence_role': 'historical_analogy' if h.chunk.source_id == 'incident-knowledge' else 'guidance'}
                     evidence[ident] = r
                     data.append(r)
             else:

@@ -126,5 +126,7 @@ def chunk_document(doc: Document, *, source_id: str, url: str, license: str, com
                 chunk_id=f"{source_id}:{stem}#{n:02d}", source_id=source_id, doc_path=doc.path,
                 url=url, title=doc.title, heading_path=sec.path, text=piece, license=license,
                 commit_sha=commit_sha, tags=tag_text(doc.title + " " + piece),
+                **{key: str(doc.frontmatter.get(key, "")) for key in
+                   ("source_kind", "primary_url", "reviewed_on", "applicability")},
             ))
     return chunks
