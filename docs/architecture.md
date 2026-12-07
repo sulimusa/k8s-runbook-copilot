@@ -44,7 +44,7 @@ flowchart LR
 2. **Gate before generation.** If retrieval is weak or the question is out of scope we abstain without an LLM call: cheaper, faster, safer.
 3. **Three more abstention paths** after generation: the model abstains, the citations are invalid, or confidence (capped by lexical groundedness) is below threshold.
 4. **BM25 first.** Troubleshooting text is full of exact tokens (reason codes, event strings, alert names) where keyword search is strong. Embeddings are an optional upgrade (`EMBED_MODEL`).
-5. **Own BM25 instead of minsearch.** minsearch's TF-IDF search does not expose scores, and the gate needs one. The `Retriever.search()` shape is simple enough to swap back.
+5. **Measured lexical choice.** The offline [retrieval comparison](retrieval-selection.md) compares BM25 and TF-IDF cosine with both field-weighting variants. BM25 with each field once is selected by hit@5 then MRR@5; the raw BM25 score also supports the existing triage gate. No superiority over untested embedding methods is claimed.
 6. **Flat files.** JSONL for chunks and logs, YAML for cases and sources. No database to operate. pgvector/Qdrant is a documented upgrade.
 7. **Stable chunk ids** (`<source>:<doc path>#<nn>`) so citations are human-readable and diffable across re-ingests.
 

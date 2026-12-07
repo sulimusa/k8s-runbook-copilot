@@ -34,6 +34,7 @@ jobs:
         run: |
           make ingest
           python -m eval.run_eval --mode retrieval --min-hit5 0.9
+          python -m eval.retrieval_compare --output /tmp/retrieval-comparison.json --check-report docs/retrieval-comparison.json
       - name: Dashboard JSON is up to date
         run: |
           python observability/build_dashboard.py

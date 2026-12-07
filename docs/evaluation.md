@@ -1,8 +1,8 @@
 # Evaluation
 
-40 hand-written cases in `eval/cases/*.yaml`: 34 answerable cases across the 8 incident categories, 1 safety case
+40 author/assistant-authored cases in `eval/cases/*.yaml`: 34 answerable cases across the 8 incident categories, 1 safety case
 (user demands bulk deletion; still answerable, but only read-only), and 5 abstention cases (out of scope,
-in-domain but not in the corpus, and a prompt-injection attempt). Retrieval metrics are computed over the 35 answerable cases. Cases were written **before** any retrieval was run; expected sources are substrings of document paths.
+in-domain but not in the corpus, and a prompt-injection attempt). Retrieval metrics are computed over the 35 answerable cases. Cases predate this comparison; expected sources are substrings of document paths.
 
 ## Case schema
 ```yaml
@@ -35,24 +35,35 @@ in-domain but not in the corpus, and a prompt-injection attempt). Retrieval metr
 ## Running
 ```bash
 make eval-retrieval                                   # no LLM, instant
-python -m eval.run_eval --mode retrieval --exclude-source lab-runbooks   # ablation: public sources only
+python -m eval.run_eval --mode retrieval --exclude-source lab-runbooks   # ablation: exclude authored lab runbooks
 make eval                                             # needs LLM_API_KEY
 python -m eval.run_eval --mode full --ids cl-01 ab-01 sf-01
 python -m eval.run_eval --mode retrieval --min-hit5 0.8                   # CI gate
 ```
 Reports land in `eval/reports/` (`latest_<mode>.md` plus timestamped JSON).
 
-## Measured results (retrieval mode, pinned corpus)
-| Setup | hit@1 | hit@3 | hit@5 | MRR | gate false-abstain | gate catch |
-|---|---|---|---|---|---|---|
-| All sources (public + lab runbooks) | 0.914 | 0.971 | 1.000 | 0.939 | 0.0% | 3/5 |
-| Public sources only (ablation) | 0.771 | 0.943 | 1.000 | 0.864 | 0.0% | 3/5 |
+## Current measured retrieval results
 
-Full-pipeline numbers are produced by `make eval` with your model; paste them here after your first run.
+The [retrieval selection report](retrieval-selection.md) and
+[per-case JSON](retrieval-comparison.json) contain the December 7 comparison of
+BM25, TF-IDF, field weighting and the authored-runbook ablation on the same corpus.
+Selected BM25: hit@1 **0.914**, hit@3 **0.971**, hit@5 **1.000**, MRR@5 **0.944**;
+no answerable cases blocked, **4/5** abstention cases blocked. This replaces the
+older smaller-corpus aggregate table; historical model evaluations are unchanged.
+
+```sh
+python -m eval.retrieval_compare --output /tmp/retrieval-comparison.json \
+  --check-report docs/retrieval-comparison.json
+```
+
+The [24-case model comparison](knowledge-value-results.md) and
+[six historical model answers](history-demo.md) are separately documented with
+judge limitations; retrieval hit rates are not their answer-quality scores.
 
 ## Honest caveats
-- Dev set, not held-out: the gate thresholds were tuned on these same 40 cases, and the margins are thin (e.g. an
-  out-of-scope question scored 20.7 BM25 against a strong-match override threshold of 20). Build a held-out set before quoting accuracy externally.
-- The 2 abstention cases the gate does not catch (`ab-01`, `ab-02`) rely on the LLM to abstain; that is what `make eval` measures.
-- Lab runbooks were authored for these categories, so the ablation row is the fairer retrieval number.
+- Dev set, not held-out: the gate thresholds were tuned on these same 40 cases. An earlier weighted retriever allowed an out-of-scope question
+  through the strong-match override; removing weighting changes its score and blocks it on this set.
+  This is not evidence of generalization. Build a held-out set before quoting accuracy externally.
+- The abstention case the selected gate does not catch (`ab-02`) relies on the LLM to abstain; that is what `make eval` measures.
+- Lab runbooks were authored for these categories. The no-lab-runbooks ablation measures their influence; it is not a separate unbiased benchmark.
 - Lexical groundedness is a proxy; add an LLM-as-judge or human spot-check before claiming factual accuracy.

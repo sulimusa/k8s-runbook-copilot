@@ -36,8 +36,9 @@ class GateResult:
 
 
 def _index_text(c: Chunk) -> str:
-    # Title and headings are repeated so they weigh more than body text.
-    return f"{c.title} {c.title} {c.heading_path} {c.heading_path} {c.text}"
+    # Keep each field once: the offline comparison favored this over repeated headings.
+    # See docs/retrieval-selection.md; this is a development-set choice.
+    return f"{c.title} {c.heading_path} {c.text}"
 
 
 class Retriever:

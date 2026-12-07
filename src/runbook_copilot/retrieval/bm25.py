@@ -1,7 +1,7 @@
 """Tiny BM25 (Okapi) with an inverted index. Pure Python, returns real scores.
 
-We use this instead of minsearch because the abstention gate needs a score, and minsearch's TF-IDF
-search does not expose one. Swapping retrievers later only requires the same `.search()` shape.
+The triage gate uses the raw score. See docs/retrieval-selection.md for the offline
+BM25/TF-IDF comparison. Swapping retrievers requires recalibrating score thresholds.
 """
 from __future__ import annotations
 

@@ -57,6 +57,46 @@ The knowledge base combines pinned public Kubernetes documentation, community ru
 
 See [architecture](docs/architecture.md), [history collection and limits](docs/cluster-history.md), [source attribution](NOTICE.md) and the [safety model](docs/safety-model.md).
 
+## Why we use BM25 retrieval
+
+We evaluated **BM25 and TF-IDF cosine search**, each with and without repeated
+titles/headings, on the same **699 chunks from 134 documents** and 40 existing
+development questions. The 35 answerable questions have expected-source labels;
+five abstention questions are checked separately. No LLM or embedding API is used.
+
+| Approach | Hit@1 | Hit@3 | Hit@5 | MRR@5 |
+|---|---:|---:|---:|---:|
+| **BM25, each field once — selected** | **0.914** | **0.971** | **1.000** | **0.944** |
+| Previous BM25, repeated titles/headings | 0.914 | 0.943 | 1.000 | 0.935 |
+| TF-IDF cosine, either field-weighting variant | 0.857 | 0.971 | 0.971 | 0.910 |
+| Selected BM25 without authored lab runbooks | 0.771 | 0.943 | 0.971 | 0.860 |
+
+**Decision:** prioritize expected-source hit@5, then MRR@5. BM25 with each field
+once won that comparison, so we removed the previous title/heading repetition.
+It also runs locally without embedding downloads or API costs and exposes scores
+for the triage gate. The last row is a corpus ablation, not a competing algorithm.
+
+**Limits:** these are development-set, source-level retrieval results—not diagnosis
+accuracy. At historical chat's tighter two-document limit, TF-IDF has higher
+hit@2 (0.971 versus BM25's 0.943); BM25 does not win every metric. Embeddings/hybrid
+search were not evaluated, and newly generated investigation quality has not been
+retested after this ranking change. The six recorded model answers remain historical
+evidence from the earlier retriever. See [methodology, tradeoffs and per-case
+results](docs/retrieval-selection.md) and [machine-readable evidence](docs/retrieval-comparison.json).
+
+Reproduce without an API key after installing dependencies:
+
+```sh
+uv run make ingest
+uv run python -m eval.retrieval_compare --output /tmp/retrieval-comparison.json \
+  --check-report docs/retrieval-comparison.json
+```
+
+The comparison uses fixed ranking settings and never passes expected-source labels
+to a retriever. CI reruns it and checks the saved evidence. Historical chat combines
+this document search with separate history/current-state tools; these retrieval
+metrics do not measure the agent's adaptive query choices.
+
 ## Evidence and evaluation
 
 - [Three historical investigations](docs/history-demo.md): paired recorded runs, including a useful-RAG case and controls where retrieval adds little or cannot resolve missing evidence.
